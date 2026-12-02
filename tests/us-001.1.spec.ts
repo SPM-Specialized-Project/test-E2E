@@ -21,6 +21,9 @@ async function withCapturedBackendLogs(password: string) {
       ...process.env,
       BACKEND_PORT: '0',
       BACKEND_DATA_DIRECTORY: dataDirectory,
+      // This isolated log probe uses temporary fixture files, never the host DB.
+      NODE_TEST_CONTEXT: 'spm-playwright-log-fixture',
+      DATABASE_URL: '',
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });

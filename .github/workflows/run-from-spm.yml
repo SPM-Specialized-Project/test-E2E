@@ -3,6 +3,20 @@ name: Run SPM E2E
 run-name: SPM E2E ${{ github.event.client_payload.correlation_id || 'manual' }}
 
 on:
+  workflow_call:
+    inputs:
+      base_url:
+        description: Deployed staging URL to test
+        required: true
+        type: string
+      app_ref:
+        description: Exact SPM application commit to test
+        required: true
+        type: string
+      tests_ref:
+        description: Revision of the E2E test repository
+        default: main
+        type: string
   pull_request:
     branches:
       - main
@@ -31,7 +45,7 @@ concurrency:
 jobs:
   pull-request-quality:
     name: Pull request validation
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && github.repository == 'SPM-Specialized-Project/test-E2E'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -60,7 +74,7 @@ jobs:
         run: npm test -- --list
 
   e2e:
-    if: github.event_name != 'pull_request'
+    if: inputs.base_url != '' || github.event_name != 'pull_request'
     name: Full E2E and Unit Tests
     runs-on: [self-hosted, linux, x64, debian-13]
     timeout-minutes: 30
@@ -72,6 +86,8 @@ jobs:
       - name: Checkout E2E tests
         uses: actions/checkout@v7
         with:
+          repository: SPM-Specialized-Project/test-E2E
+          ref: ${{ inputs.tests_ref || 'main' }}
           fetch-depth: 1
 
       - name: Checkout application backend for the log check
@@ -109,6 +125,12 @@ jobs:
       - name: Install frontend native-test dependencies
         run: npm ci --prefix spm/frontend
 
+      - name: Install backend test dependencies
+        run: npm ci --prefix spm/backend
+
+      - name: Build isolated sandbox for native tests
+        run: docker buildx build --load -t codepulse-sandbox:1 spm/deploy/sandbox
+
       - name: Stage Node and Vitest suites
         shell: bash
         run: node scripts/stage-native-tests.mjs
@@ -116,7 +138,7 @@ jobs:
       - name: Verify target staging URL
         shell: bash
         env:
-          TARGET_BASE_URL: ${{ github.event_name == 'workflow_dispatch' && inputs.base_url || github.event.client_payload.base_url }}
+          TARGET_BASE_URL: ${{ inputs.base_url || github.event.client_payload.base_url }}
         run: |
           set -euo pipefail
           if [[ -z "${TARGET_BASE_URL:-}" ]]; then
@@ -145,12 +167,17 @@ jobs:
         id: backend_node
         continue-on-error: true
         working-directory: spm
+        env:
+          DATABASE_URL: ''
         run: node --test backend/test/us-008.2/us-008.2.spec.ts tests/us-009.1/issue-detection.spec.ts tests/US-012.4/semester-reset.spec.ts
 
       - name: Run backend Vitest suites
         id: backend_vitest
         continue-on-error: true
         working-directory: spm
+        env:
+          DATABASE_URL: ''
+          NODE_TEST_CONTEXT: spm-vitest-fixtures
         run: ./frontend/node_modules/.bin/vitest run --root . tests/US-012.2-admin-operations/admin-operations.spec.ts tests/us-012-3/retention-backup.spec.ts
 
       - name: Summarize full test suite result
