@@ -6,7 +6,8 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const backendDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'backend');
+const backendDirectory = process.env.SPM_E2E_BACKEND_ROOT
+  || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'backend');
 const termId = 'term-2026-1';
 const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
@@ -241,7 +242,7 @@ test('AC-16e: keep the term incomplete and record an error if COMPLETE ResetReco
 });
 
 test('AC-16d: in-flight runner and assessment work must finish before purge', async () => {
-  const { createExecutionQueue } = await import('../backend/executions.mjs');
+  const { createExecutionQueue } = await import(pathToFileURL(path.join(backendDirectory, 'executions.mjs')).href);
   let releaseRunner;
   const runnerGate = new Promise((resolve) => { releaseRunner = resolve; });
   let runnerStarted;
