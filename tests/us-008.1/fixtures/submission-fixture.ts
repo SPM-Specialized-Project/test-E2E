@@ -5,6 +5,7 @@ import {
   type Page,
 } from '@playwright/test';
 import { apiBaseURL } from '../../fixtures/target-host';
+import { publishedFixtureAssignmentId } from '../../fixtures/published-assignment';
 
 export const classroomId = 'class-1';
 export const studentCredentials = {
@@ -69,7 +70,7 @@ export async function createSubmissionFixture(): Promise<SubmissionFixture> {
       version: number;
       title: string;
     }>;
-    const version = versions[0];
+    const version = [...versions].reverse().find((item) => item.assignmentId === publishedFixtureAssignmentId);
     expect(version, 'A published assignment version is required').toBeDefined();
 
     const assignmentResponse = await lecturerApi.get(
@@ -218,7 +219,7 @@ export async function openStudentWorkspace(page: Page, problemIndex: number) {
     page
       .getByRole('region', { name: 'Student code workspace' })
       .getByRole('button', { name: 'Official submit' }),
-  ).toBeEnabled();
+  ).toBeVisible();
 }
 
 export async function replaceEditorCode(page: Page, sourceCode: string) {

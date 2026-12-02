@@ -1,6 +1,7 @@
 import { request } from '@playwright/test';
 
 import { apiBaseURL, isRemoteHost, remoteWritesAllowed } from './target-host';
+import { publishedFixtureAssignmentId, publishedFixtureInput, publishedFixtureTitle } from './published-assignment';
 
 export default async function prepareStaging() {
   if (!isRemoteHost) return;
@@ -59,6 +60,27 @@ export default async function prepareStaging() {
         if ((await enrolled.json()).item.status !== 'ACTIVE') {
           throw new Error(`Demo enrollment in course ${courseId} did not become ACTIVE.`);
         }
+      }
+
+      const lecturerLogin = await api.post('/api/auth/login', {
+        data: { email: 'lecturer@gmail.com', password: 'lecturer123' },
+      });
+      if (!lecturerLogin.ok()) throw new Error(`Staging lecturer fixture login failed: ${lecturerLogin.status()}`);
+      const lecturerHeaders = { Authorization: `Bearer ${(await lecturerLogin.json()).accessToken}` };
+      const assignmentsURL = '/api/codepulse/classrooms/class-1/assignments';
+      const assignmentURL = `${assignmentsURL}/${publishedFixtureAssignmentId}`;
+      const existing = await api.get(assignmentURL, { headers: lecturerHeaders });
+      if (existing.status() === 404) {
+        const created = await api.post(assignmentsURL, { headers: lecturerHeaders, data: publishedFixtureInput });
+        if (!created.ok()) throw new Error(`Cannot create E2E Echo assignment: ${created.status()}`);
+      } else {
+        if (!existing.ok()) throw new Error(`Cannot read E2E Echo assignment: ${existing.status()}`);
+        const { item } = await existing.json();
+        if (item.title !== publishedFixtureTitle) throw new Error('The reserved E2E assignment ID belongs to unexpected data.');
+      }
+      for (const action of ['verify', 'publish']) {
+        const prepared = await api.post(`${assignmentURL}/${action}`, { headers: lecturerHeaders });
+        if (!prepared.ok()) throw new Error(`Cannot ${action} E2E Echo assignment: ${prepared.status()}`);
       }
     }
     console.log(`Staging fixture ready: class-1 ACTIVE${remoteWritesAllowed ? ' and demo enrollments prepared' : ''}.`);

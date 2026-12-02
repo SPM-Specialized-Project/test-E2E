@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import { apiBaseURL, appBaseURL, isRemoteHost, remoteWritesAllowed } from './fixtures/target-host';
+import { publishedFixtureAssignmentId } from './fixtures/published-assignment';
 
 async function login(request, email, password) {
   const response = await request.post(`${apiBaseURL}/api/auth/login`, {
@@ -128,7 +129,7 @@ test.describe('US-002.2 enrollment and retention integrity', () => {
 
     try {
       const studentToken = await login(request, 'student@gmail.com', 'student123');
-      const problemResponse = await request.get(`${apiBaseURL}/api/codepulse/classrooms/class-1/problems/problem-1`, {
+      const problemResponse = await request.get(`${apiBaseURL}/api/codepulse/classrooms/class-1/problems/${publishedFixtureAssignmentId}`, {
         headers: { Authorization: `Bearer ${studentToken}` },
       });
       expect(problemResponse.status()).toBe(403);

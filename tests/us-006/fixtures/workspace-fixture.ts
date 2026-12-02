@@ -5,6 +5,7 @@ import {
   type Page,
 } from '@playwright/test';
 import { apiBaseURL } from '../../fixtures/target-host';
+import { publishedFixtureAssignmentId } from '../../fixtures/published-assignment';
 
 export const classroomId = 'class-1';
 export const studentCredentials = {
@@ -19,6 +20,7 @@ const lecturerCredentials = {
 
 export type WorkspaceFixture = {
   studentApi: APIRequestContext;
+  labName: string;
   workspaceId: string;
   assignmentId: string;
   cleanup: () => Promise<void>;
@@ -61,16 +63,17 @@ export async function createWorkspaceFixture(): Promise<WorkspaceFixture> {
       id: string;
       assignmentId: string;
     }>;
-    const version = versions[0];
+    const version = [...versions].reverse().find((item) => item.assignmentId === publishedFixtureAssignmentId);
     expect(version, 'A published assignment version is required').toBeDefined();
 
     const startAt = new Date(Date.now() - 60_000).toISOString();
     const endAt = new Date(Date.now() + 60 * 60_000).toISOString();
+    const labName = `US-006 E2E ${Date.now()}`;
     const createResponse = await lecturerApi.post(
       `/api/codepulse/classrooms/${classroomId}/labs`,
       {
         data: {
-          name: `US-006 E2E ${Date.now()}`,
+          name: labName,
           description: 'Temporary workspace for autosave and snapshot acceptance tests.',
           startAt,
           endAt,
@@ -132,6 +135,7 @@ export async function createWorkspaceFixture(): Promise<WorkspaceFixture> {
 
     return {
       studentApi,
+      labName,
       workspaceId: labAssignment!.workspaceId,
       assignmentId: created.assignments[0].assignmentId,
       cleanup,
@@ -154,7 +158,7 @@ export async function createWorkspaceFixture(): Promise<WorkspaceFixture> {
   }
 }
 
-export async function openStudentWorkspace(page: Page) {
+export async function openStudentWorkspace(page: Page, fixture: WorkspaceFixture) {
   await page.goto('/login');
   await page.locator('#email').fill(studentCredentials.email);
   await page.locator('#password').fill(studentCredentials.password);
@@ -162,9 +166,11 @@ export async function openStudentWorkspace(page: Page) {
   await expect(page).toHaveURL(/\/dashboard\/?$/);
   await page.goto('/course/13#terms');
   await expect(page.getByRole('heading', { name: 'Problem workspace' })).toBeVisible();
+  await page.getByRole('navigation', { name: 'LAB problems' })
+    .getByText(fixture.labName, { exact: true }).locator('..').getByRole('button').click();
   const sourceEditor = page.getByRole('textbox', { name: 'Source code' });
   await expect(sourceEditor).toBeVisible();
-  await expect(sourceEditor).toBeEnabled();
+  await expect(sourceEditor).toBeEditable();
 }
 
 export async function replaceEditorCode(page: Page, sourceCode: string) {

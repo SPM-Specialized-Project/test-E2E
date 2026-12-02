@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { apiBaseURL, appBaseURL, isRemoteHost, remoteWritesAllowed } from './fixtures/target-host';
+import { publishedFixtureAssignmentId } from './fixtures/published-assignment';
 
 async function login(
   request: Parameters<typeof test>[0]["request"],
@@ -71,7 +72,7 @@ test.describe("US-001.2 authorization boundary tests", () => {
     expect(dashboardResponse.status()).toBe(403);
 
     const problemResponse = await request.get(
-      `${apiBaseURL}/api/codepulse/classrooms/class-1/problems/problem-1`,
+      `${apiBaseURL}/api/codepulse/classrooms/class-1/problems/${publishedFixtureAssignmentId}`,
       {
         headers: { Authorization: `Bearer ${studentToken}` },
       },
@@ -129,7 +130,7 @@ test.describe("US-001.2 authorization boundary tests", () => {
     const adminToken = await login(request, 'admin@gmail.com', 'admin123');
     const studentToken = await login(request, 'student@gmail.com', 'student123');
 
-    const problemURL = `${apiBaseURL}/api/codepulse/classrooms/class-1/problems/problem-1`;
+    const problemURL = `${apiBaseURL}/api/codepulse/classrooms/class-1/problems/${publishedFixtureAssignmentId}`;
     const activeProblemResponse = await request.get(problemURL, {
       headers: { Authorization: `Bearer ${studentToken}` },
     });

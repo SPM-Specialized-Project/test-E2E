@@ -28,7 +28,7 @@ test.describe('US-006.1 - Autosave mechanics and recovery', () => {
 
   test('debounces rapid edits and advances the saved workspace revision', async ({ page }) => {
     test.setTimeout(60_000);
-    await openStudentWorkspace(page);
+    await openStudentWorkspace(page, fixture);
 
     const startingWorkspace = await getWorkspace(fixture.studentApi, fixture.workspaceId);
     expect(typeof startingWorkspace.revision).toBe('number');
@@ -57,7 +57,7 @@ test.describe('US-006.1 - Autosave mechanics and recovery', () => {
 
   test('keeps editor text during an outage and reconciles to Saved after reconnect', async ({ page }) => {
     test.setTimeout(60_000);
-    await openStudentWorkspace(page);
+    await openStudentWorkspace(page, fixture);
     const sourceCode = 'print("keep this while offline")';
 
     await page.context().setOffline(true);

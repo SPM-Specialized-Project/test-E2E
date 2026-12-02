@@ -34,38 +34,34 @@ test.describe('US-006.2 - Run snapshots and conflict handling', () => {
 
   test('Run records an immutable source snapshot linked to its run', async ({ page }) => {
     test.setTimeout(60_000);
-    await openStudentWorkspace(page);
+    await openStudentWorkspace(page, fixture);
     const runSource = 'print("source at run time")';
     await replaceEditorCode(page, runSource);
 
     const runResponsePromise = page.waitForResponse((response) =>
       response.request().method() === 'POST'
-      && new URL(response.url()).pathname.endsWith(`/assignments/${fixture.assignmentId}/run`),
+      && new URL(response.url()).pathname.endsWith(`/workspaces/${fixture.workspaceId}/execute`),
     );
-    await page.getByRole('button', { name: 'Run', exact: true }).click();
+    await page.getByRole('textbox', { name: 'Source code' })
+      .locator('xpath=ancestor::section[1]').getByRole('button', { name: 'Run', exact: true }).click();
     const runResponse = await runResponsePromise;
-    expect(runResponse.status()).toBe(200);
+    expect(runResponse.status()).toBe(202);
     const run = (await runResponse.json()).item as { id: string };
     expect(run.id).toBeTruthy();
 
-    await expect.poll(async () => {
-      const saved = await getWorkspace(fixture.studentApi, fixture.workspaceId);
-      return Array.isArray(saved.snapshots) ? saved.snapshots.length : 0;
-    }, { timeout: 10_000 }).toBeGreaterThan(0);
-    const afterRun = await getWorkspace(fixture.studentApi, fixture.workspaceId);
-    const snapshots = afterRun.snapshots as Array<{
-      runId: string;
-      sourceCode: string;
-    }>;
-    const snapshot = snapshots.find((item) => item.runId === run.id);
-    expect(snapshot).toBeDefined();
-    expect(snapshot?.sourceCode).toBe(runSource);
+    const getRunSnapshot = async () => {
+      const response = await fixture.studentApi.get(`/api/codepulse/executions/${run.id}`);
+      expect(response.status()).toBe(200);
+      const { item } = await response.json();
+      return { runId: item.id, workspaceId: item.workspaceId, sourceCode: item.sourceCode };
+    };
+    const snapshot = await getRunSnapshot();
+    expect(snapshot.runId).toBe(run.id);
+    expect(snapshot.workspaceId).toBe(fixture.workspaceId);
+    expect(snapshot.sourceCode).toBe(runSource);
 
     await replaceEditorCode(page, 'print("edited after run")');
-    const afterEdit = await getWorkspace(fixture.studentApi, fixture.workspaceId);
-    const previousSnapshot = (afterEdit.snapshots as typeof snapshots).find(
-      (item) => item.runId === run.id,
-    );
+    const previousSnapshot = await getRunSnapshot();
     expect(previousSnapshot).toEqual(snapshot);
   });
 
@@ -79,8 +75,8 @@ test.describe('US-006.2 - Run snapshots and conflict handling', () => {
 
     try {
       await Promise.all([
-        openStudentWorkspace(page),
-        openStudentWorkspace(secondPage),
+        openStudentWorkspace(page, fixture),
+        openStudentWorkspace(secondPage, fixture),
       ]);
       const initialWorkspace = await getWorkspace(fixture.studentApi, fixture.workspaceId);
       expect(typeof initialWorkspace.revision).toBe('number');
