@@ -97,7 +97,9 @@ test.describe.serial('US-008.1 - Immutable official submissions', () => {
     expect(acceptedAt).toBeGreaterThanOrEqual(acceptedRequestAt - clockSkewToleranceMs);
     expect(acceptedAt).toBeLessThanOrEqual(responseReceivedAt + clockSkewToleranceMs);
 
-    await expect(page.getByText(/Pending|Judging|GRADED/i)).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Student code workspace' })
+      .getByRole('region', { name: 'Grading result' })
+      .getByText(submission.id, { exact: true })).toBeVisible();
     const submissionsBeforeEdit = await getWorkspaceSubmissions(fixture);
     const storedBeforeEdit = submissionsBeforeEdit.find((item) => item.id === submission.id);
     const immutableSnapshot = {
@@ -115,10 +117,8 @@ test.describe.serial('US-008.1 - Immutable official submissions', () => {
     const changedSource = 'print("workspace changed after submission")';
     await replaceEditorCode(page, changedSource);
     await page.getByRole('button', { name: 'Lưu', exact: true }).click();
-    await expect(page.locator('[aria-live="polite"]').first()).toContainText(
-      /Đã lưu|Saved/i,
-      { timeout: 10_000 },
-    );
+    await expect(page.getByRole('region', { name: 'Student code workspace' })
+      .locator('[aria-live="polite"]').first()).toHaveText('Saved', { timeout: 10_000 });
     await expect.poll(async () => (await getWorkspace(fixture)).sourceCode, {
       message: 'Workspace code should be persisted after saving',
       timeout: 10_000,
