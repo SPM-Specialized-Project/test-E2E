@@ -164,6 +164,13 @@ test('US-005.1: student workspaces keep saved code isolated per problem', async 
   const lecturer = await login('lecturer@gmail.com', 'lecturer123');
   const admin = await login('admin@gmail.com', 'admin123');
   const classroomId = 'class-1';
+  // Both demo students may already be enrolled on staging. Establish that
+  // explicitly, then verify ownership rather than assuming missing membership.
+  const enrolledSecondStudent = await apiRequest(lecturer, '/api/classrooms/13/memberships', 'POST', {
+    studentEmail: 'student2@gmail.com',
+  });
+  expect([200, 201]).toContain(enrolledSecondStudent.status());
+  expect((await enrolledSecondStudent.json()).item.status).toBe('ACTIVE');
   const labsRoute = `/api/codepulse/classrooms/${classroomId}/labs`;
   const assignmentsRoute = `/api/codepulse/classrooms/${classroomId}/assignments`;
   const fixtureAssignmentIds: string[] = [];
@@ -296,14 +303,16 @@ test('US-005.1: student workspaces keep saved code isolated per problem', async 
   const secondWorkspace = (await initialSecondWorkspace.json()).item;
   expect(firstWorkspace.sourceCode).toBe(selectedVersions[0].starterCode ?? '');
   expect(secondWorkspace.sourceCode).toBe(selectedVersions[1].starterCode ?? '');
-  expect(
-    (
-      await apiRequest(
-        secondStudent,
-        `/api/codepulse/classrooms/${classroomId}/workspace?assignmentId=${lab!.assignments[0].assignmentId}&labAssignmentId=${lab!.assignments[0].id}`,
-      )
-    ).status(),
-  ).toBe(403);
+  const secondStudentWorkspaceResponse = await apiRequest(
+    secondStudent,
+    `/api/codepulse/classrooms/${classroomId}/workspace?assignmentId=${lab!.assignments[0].assignmentId}&labAssignmentId=${lab!.assignments[0].id}`,
+  );
+  expect(secondStudentWorkspaceResponse.status()).toBe(200);
+  const secondStudentWorkspace = (await secondStudentWorkspaceResponse.json()).item;
+  expect(secondStudentWorkspace.id).not.toBe(firstWorkspaceId);
+  expect(secondStudentWorkspace.sourceCode).toBe(selectedVersions[0].starterCode ?? '');
+  expect((await apiRequest(secondStudent, firstWorkspaceRoute)).status()).toBe(403);
+  expect((await apiRequest(student, `/api/codepulse/workspaces/${secondStudentWorkspace.id}`)).status()).toBe(403);
 
   const firstProblemCode = 'print("solution for first problem")';
   const saveResponse = await apiRequest(student, firstWorkspaceRoute, 'PATCH', {
