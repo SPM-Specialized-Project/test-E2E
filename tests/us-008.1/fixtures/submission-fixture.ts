@@ -215,17 +215,15 @@ export async function openStudentWorkspace(page: Page, problemIndex: number) {
   } else {
     expect(problemIndex).toBe(0);
   }
-  await expect(
-    page
-      .getByRole('region', { name: 'Student code workspace' })
-      .getByRole('button', { name: 'Official submit' }),
-  ).toBeVisible();
+  const workspace = page.getByRole('region', { name: 'Student code workspace' });
+  await expect(workspace.getByRole('button', { name: 'Official submit' })).toBeVisible();
+  // Monaco mounts read-only while the practice authorization request is pending.
+  await expect(workspace.getByText(/In-Lab.*Đang mở/)).toBeVisible();
 }
 
 export async function replaceEditorCode(page: Page, sourceCode: string) {
-  const editor = page.locator('.monaco-editor').first();
-  await editor.click();
-  await page.keyboard.press('Control+A');
+  const editor = page.getByRole('region', { name: 'Student code workspace' }).locator('.monaco-editor');
+  await editor.getByRole('textbox', { name: 'Editor content', exact: true }).press('Control+A');
   await page.keyboard.insertText(sourceCode);
   await expect(editor.locator('.view-lines')).toContainText(sourceCode);
 }

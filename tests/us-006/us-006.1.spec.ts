@@ -36,17 +36,23 @@ test.describe('US-006.1 - Autosave mechanics and recovery', () => {
     page.on('request', (request) => {
       if (
         request.method() === 'PATCH'
-        && request.url().includes(`/api/codepulse/workspaces/${fixture.workspaceId}`)
+        && new URL(request.url()).pathname === `/api/codepulse/workspaces/${fixture.workspaceId}`
       ) saveRequests += 1;
     });
 
     const sourceCode = 'print("debounced autosave")';
     const editor = page.getByRole('textbox', { name: 'Source code' });
+    const saveStatus = editor.locator('xpath=ancestor::section[1]').locator('[aria-live="polite"]');
+    const savedResponse = page.waitForResponse((response) =>
+      response.request().method() === 'PATCH'
+      && new URL(response.url()).pathname === `/api/codepulse/workspaces/${fixture.workspaceId}`,
+    );
     await editor.fill('');
     await editor.pressSequentially(sourceCode, { delay: 5 });
 
     await expect.poll(() => saveRequests, { timeout: 10_000 }).toBe(1);
-    await expect(page.locator('[aria-live="polite"]').first()).toContainText(/Saved|Đã lưu/i);
+    expect((await savedResponse).status()).toBe(200);
+    await expect(saveStatus).toHaveText('Saved');
     await page.waitForTimeout(1_000);
     expect(saveRequests).toBe(1);
 
@@ -62,14 +68,20 @@ test.describe('US-006.1 - Autosave mechanics and recovery', () => {
 
     await page.context().setOffline(true);
     const editor = page.getByRole('textbox', { name: 'Source code' });
+    const saveStatus = editor.locator('xpath=ancestor::section[1]').locator('[aria-live="polite"]');
     await editor.fill(sourceCode);
     await expect(editor).toHaveValue(sourceCode);
+    await expect(saveStatus).toHaveText('Offline');
+    const beforeReconnect = await getWorkspace(fixture.studentApi, fixture.workspaceId);
+    expect(beforeReconnect.sourceCode).not.toBe(sourceCode);
 
-    await page.context().setOffline(false);
-    await expect(page.locator('[aria-live="polite"]').first()).toContainText(
-      /Saved|Đã lưu/i,
-      { timeout: 15_000 },
+    const savedResponse = page.waitForResponse((response) =>
+      response.request().method() === 'PATCH'
+      && new URL(response.url()).pathname === `/api/codepulse/workspaces/${fixture.workspaceId}`,
     );
+    await page.context().setOffline(false);
+    expect((await savedResponse).status()).toBe(200);
+    await expect(saveStatus).toHaveText('Saved', { timeout: 15_000 });
     expect((await getWorkspace(fixture.studentApi, fixture.workspaceId)).sourceCode)
       .toBe(sourceCode);
   });

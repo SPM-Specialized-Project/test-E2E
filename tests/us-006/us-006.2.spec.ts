@@ -82,10 +82,9 @@ test.describe('US-006.2 - Run snapshots and conflict handling', () => {
       expect(typeof initialWorkspace.revision).toBe('number');
 
       await replaceEditorCode(page, 'print("saved from first session")');
-      await expect(page.locator('[aria-live="polite"]').first()).toContainText(
-        /Saved|Đã lưu/i,
-        { timeout: 10_000 },
-      );
+      await expect(page.getByRole('textbox', { name: 'Source code' })
+        .locator('xpath=ancestor::section[1]').locator('[aria-live="polite"]'))
+        .toHaveText('Saved', { timeout: 10_000 });
 
       const conflictResponsePromise = secondPage.waitForResponse((response) =>
         response.request().method() === 'PATCH'
